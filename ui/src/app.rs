@@ -38,10 +38,20 @@ enum ActiveModal {
 struct EmptyArgs {}
 
 #[derive(Serialize)]
+struct LogArgs {
+    msg: String,
+}
+
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SearchArgs {
     query: String,
     is_national_net: bool,
+}
+
+#[derive(Serialize)]
+struct PrefetchArgs {
+    track: Track,
 }
 
 #[derive(Serialize)]
@@ -151,8 +161,14 @@ pub fn App() -> impl IntoView {
 
     let audio_ref = StoredValue::new(Option::<AudioController>::None);
     let playback_seq = RwSignal::new(0_u64);
+    let retried_track_id = RwSignal::new(Option::<String>::None);
+    let pending_resume_sec = RwSignal::new(Option::<f64>::None);
 
     let resolve_and_start = move |track: Track, force_refresh: bool| {
+        if !force_refresh {
+            retried_track_id.set(None);
+            pending_resume_sec.set(None);
+        }
         let seq = playback_seq.get_untracked() + 1;
         playback_seq.set(seq);
         let ctrl = audio_ref.get_value();
@@ -177,13 +193,26 @@ pub fn App() -> impl IntoView {
 
             match res {
                 Ok(r) if !r.proxied_url.is_empty() => {
+                    let resume_at = pending_resume_sec.get_untracked().unwrap_or(0.0);
+                    pending_resume_sec.set(None);
                     if let Some(c) = ctrl {
-                        c.play_url(&r.proxied_url);
+                        c.play_url_at(&r.proxied_url, resume_at);
                         is_playing.set(true);
                     }
                     let _ = invoke_void("record_play", &RecordPlayArgs { track: r.track.clone() }).await;
                     if playback_seq.get_untracked() != seq {
                         return;
+                    }
+                    // Prefetch the next track in queue (matching Android's StreamResolver.prefetchTrack)
+                    let next_opt = {
+                        let q = queue.get_untracked();
+                        let idx = current_index.get_untracked().unwrap_or(0);
+                        q.get(idx + 1).cloned()
+                    };
+                    if let Some(next_t) = next_opt {
+                        spawn_local(async move {
+                            let _ = invoke_void("prefetch_track", &PrefetchArgs { track: next_t }).await;
+                        });
                     }
                     // Fetch synced lyrics in background
                     current_lyrics.set(None);
@@ -298,13 +327,46 @@ pub fn App() -> impl IntoView {
                 next_track_action();
             },
             move |code, msg| {
-                is_playing.set(false);
                 let detail = if msg.is_empty() {
                     format!("Stream playback error (code {code})")
                 } else {
                     format!("Stream error ({code}): {msg}")
                 };
-                show_toast(detail);
+                spawn_local(async move {
+                    let _ = invoke_void("log_client_event", &LogArgs { msg: detail.clone() }).await;
+                });
+                if code == 2 || code == 4 {
+                    let cur = queue
+                        .get_untracked()
+                        .get(current_index.get_untracked().unwrap_or(0))
+                        .cloned();
+                    if let Some(t) = cur {
+                        if retried_track_id.get_untracked().as_deref() != Some(t.id.as_str()) {
+                            retried_track_id.set(Some(t.id.clone()));
+                            let pos = position_sec.get_untracked();
+                            if pos > 1.0 {
+                                pending_resume_sec.set(Some(pos));
+                            }
+                            resolve_and_start(t, true);
+                            return;
+                        }
+                    }
+                }
+                is_playing.set(false);
+                let is_fa = prefs.get_untracked().app_language == "fa";
+                let user_msg = if code == 2 {
+                    if is_fa {
+                        "یوتیوب استریم این آهنگ را روی آی‌پی فعلی محدود کرده است؛ سرور VPN را تغییر دهید"
+                    } else {
+                        "YouTube blocked this stream on your current VPN IP — try switching VPN server"
+                    }
+                    .to_string()
+                } else if msg.is_empty() {
+                    format!("Stream playback error (code {code})")
+                } else {
+                    format!("Stream error ({code}): {msg}")
+                };
+                show_toast(user_msg);
             },
         );
         ctrl.set_volume(0.85);
@@ -1487,6 +1549,26 @@ pub fn App() -> impl IntoView {
                                                 });
                                             }
                                         >{if p.app_language == "fa" { "فارسی" } else { "English" }}</button>
+                                    </div>
+
+                                    <div class="setting-row">
+                                        <div style="flex:1;min-width:0">
+                                            <b>{if p.app_language == "fa" { "پروکسی Cloudflare Worker" } else { "Cloudflare Worker Proxy" }}</b>
+                                            <input
+                                                type="text"
+                                                class="text-input"
+                                                style="margin-top:6px;width:100%"
+                                                prop:value=move || prefs.get().cf_worker_url
+                                                on:change=move |ev| {
+                                                    let val = event_target_value(&ev);
+                                                    prefs.update(|pr| pr.cf_worker_url = val);
+                                                    let cur = prefs.get_untracked();
+                                                    spawn_local(async move {
+                                                        let _ = invoke_void("save_preferences", &PrefsArgs { prefs: cur }).await;
+                                                    });
+                                                }
+                                            />
+                                        </div>
                                     </div>
 
                                     <div class="setting-row disabled">

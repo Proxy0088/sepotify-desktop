@@ -11,6 +11,7 @@ struct AudioGraph {
 
 thread_local! {
     static AUDIO_GRAPH: RefCell<Option<AudioGraph>> = const { RefCell::new(None) };
+    static PENDING_SEEK: RefCell<Option<f64>> = const { RefCell::new(None) };
 }
 
 #[derive(Clone)]
@@ -30,6 +31,10 @@ impl AudioController {
 
         let el_time = el.clone();
         let time_cb = Closure::<dyn FnMut()>::new(move || {
+            let waiting_seek = PENDING_SEEK.with(|cell| cell.borrow().is_some());
+            if waiting_seek {
+                return;
+            }
             let cur = el_time.current_time();
             let dur = el_time.duration();
             on_time(
@@ -46,22 +51,25 @@ impl AudioController {
         let _ = el.add_event_listener_with_callback("ended", ended_cb.as_ref().unchecked_ref());
         ended_cb.forget();
 
+        let el_meta = el.clone();
+        let meta_cb = Closure::<dyn FnMut()>::new(move || {
+            PENDING_SEEK.with(|cell| {
+                if let Some(sec) = cell.borrow_mut().take() {
+                    if sec > 0.5 {
+                        el_meta.set_current_time(sec);
+                    }
+                }
+            });
+        });
+        let _ = el.add_event_listener_with_callback("loadedmetadata", meta_cb.as_ref().unchecked_ref());
+        meta_cb.forget();
+
         let el_err = el.clone();
         let err_cb = Closure::<dyn FnMut()>::new(move || {
             let (code, msg) = el_err
                 .error()
                 .map(|e| (e.code(), e.message()))
                 .unwrap_or((0, String::new()));
-            if (code == 2 || code == 4) && el_err.cross_origin().is_some() {
-                let src = el_err.current_src();
-                let target = if src.is_empty() { el_err.src() } else { src };
-                if !target.is_empty() {
-                    el_err.set_cross_origin(None);
-                    el_err.set_src(&target);
-                    let _ = el_err.play();
-                    return;
-                }
-            }
             on_error(code, msg);
         });
         let _ = el.add_event_listener_with_callback("error", err_cb.as_ref().unchecked_ref());
@@ -126,6 +134,13 @@ impl AudioController {
     }
 
     pub fn play_url(&self, url: &str) {
+        self.play_url_at(url, 0.0);
+    }
+
+    pub fn play_url_at(&self, url: &str, start_sec: f64) {
+        PENDING_SEEK.with(|cell| {
+            *cell.borrow_mut() = if start_sec > 0.5 { Some(start_sec) } else { None };
+        });
         self.el.set_cross_origin(Some("anonymous"));
         self.ensure_analyser();
         self.el.set_src(url);

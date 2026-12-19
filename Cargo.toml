@@ -1,12 +1,17 @@
 [workspace]
 members = [
+    "native",
     "shared",
     "core",
     "ui",
     "src-tauri",
 ]
+default-members = ["src-tauri"]
 resolver = "2"
+exclude = ["vendor/rust-glass"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
+
+

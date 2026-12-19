@@ -1,0 +1,237 @@
+/* Sepotify desktop. Quiet graphite surfaces leave the artwork in focus. */
+.desktop-app .desktop-frame {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #141518;
+}
+.desktop-app .window-caption {
+  height: 38px;
+  flex: 0 0 38px;
+  display: flex;
+  align-items: stretch;
+  background: #1c1e22;
+  color: #b7bac4;
+  border-bottom: 1px solid #33353b;
+  user-select: none;
+}
+.desktop-app .light .window-caption { background: #fafafb; color: #505460; }
+.desktop-app:has(.preview.light) .window-caption {
+  background: #fafafb; color: #505460; border-color: #c9cbd2;
+}
+.desktop-app .window-drag {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding-inline: 18px;
+  font: 600 13px system-ui, sans-serif;
+}
+.desktop-app .window-actions { display: flex; }
+.desktop-app .window-actions button {
+  width: 46px; height: 100%; display: grid; place-items: center;
+  border: 0; border-radius: 0; background: transparent; color: inherit;
+}
+.desktop-app .window-actions button:hover { background: #80858c30; }
+.desktop-app .window-actions .window-close:hover { background: #c30d40; color: white; }
+.desktop-app .window-actions button:focus-visible { outline: 2px solid #ff8bae; outline-offset: -3px; }
+.desktop-app .window-content { position: relative; flex: 1; min-height: 0; }
+.desktop-app .window-content .preview { height: 100%; }
+.desktop-app .signin-screen { top: 38px; }
+
+.desktop-app .preview {
+  --room: #141518;
+  --panel: #1c1e22;
+  --panel-active: #292b30;
+  --edge: #33353b;
+  --label: #f2f2f4;
+  --caption: #b7bac4;
+  --crimson: #c30d40;
+  --accent-ink: #ff8bae;
+  --hover: #25272c;
+  --ease-ui: cubic-bezier(.22, 1, .36, 1);
+}
+.desktop-app .preview.light {
+  --room: #f1f1f3; --panel: #fafafb; --panel-active: #e4e5e9;
+  --edge: #c9cbd2; --label: #202127; --caption: #505460;
+  --accent-ink: #a5103d; --hover: #e9e9ed;
+}
+.desktop-app .preview .review-v2 .sidebar {
+  background: var(--panel);
+  border-right: 1px solid var(--edge);
+}
+.desktop-app .preview .review-v2 .sidebar nav { gap: 6px; }
+.desktop-app .preview .review-v2 .nav-item {
+  min-height: 44px; padding-inline: 12px; color: var(--caption);
+  transition: background-color 160ms var(--ease-ui), color 160ms var(--ease-ui);
+}
+.desktop-app .preview .review-v2 .nav-item:hover,
+.desktop-app .preview .review-v2 .playlist-item:hover,
+.desktop-app .preview .review-v2 .song-row:hover,
+.desktop-app .preview .review-v2 .explore-track:hover,
+.desktop-app .preview .review-v2 .detail-track:hover,
+.desktop-app .preview .review-v2 .detail-release:hover {
+  background: var(--hover); color: var(--label);
+}
+.desktop-app .preview .review-v2 .nav-item.selected {
+  background: var(--panel-active); color: var(--label);
+  box-shadow: inset 3px 0 var(--crimson);
+}
+.desktop-app .preview .review-v2 .playlist-heading {
+  border-top: 1px solid var(--edge); padding-top: 20px; margin-top: 22px;
+}
+.desktop-app .preview .review-v2 .sidebar-bottom { border-top: 1px solid var(--edge); }
+.desktop-app .preview .review-v2 .brand svg { color: var(--accent-ink); }
+.desktop-app .preview .review-v2 .topbar {
+  border-bottom: 1px solid var(--edge);
+  background: var(--room);
+}
+.desktop-app .preview .review-v2 .search-input-v2 {
+  border: 1px solid var(--edge); background: var(--panel);
+  border-radius: 10px; transition: border-color 160ms var(--ease-ui);
+}
+.desktop-app .preview .review-v2 .search-input-v2:focus-within { border-color: var(--accent-ink); }
+.desktop-app .preview .review-v2 .search-suggestions {
+  background: var(--panel); border: 1px solid var(--edge);
+  border-radius: 12px; padding: 6px; box-shadow: 0 12px 30px #0003;
+  animation: desktop-menu-in 160ms var(--ease-ui) both;
+  transform-origin: top left;
+}
+.desktop-app .preview .review-v2 .search-suggestions>button {
+  min-height: 60px; padding: 8px 10px; border-radius: 8px;
+}
+.desktop-app .preview .review-v2 .search-suggestions>button.highlighted { background: var(--panel-active); }
+@keyframes desktop-menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(.99); }
+  to { opacity: 1; transform: none; }
+}
+.desktop-app .preview .review-v2 :is(.home-page,.library-page,.artists-directory,.artist-detail-v2) {
+  padding-top: 24px;
+}
+.desktop-app .preview .home-feature {
+  gap: clamp(20px, 2.5vw, 40px);
+  align-items: stretch;
+}
+.desktop-app .preview .home-feature .portrait-panel {
+  border-radius: 14px; align-self: stretch; min-height: 0;
+}
+.desktop-app .preview .home-feature .artist-summary {
+  width: 100%; max-height: 475px; align-self: center;
+  padding: clamp(16px, 2vw, 28px);
+  background: var(--panel); border: 1px solid var(--edge); border-radius: 16px;
+}
+.desktop-app .preview .artist-summary .summary-profile h2 { font-size: clamp(21px, 1.7vw, 26px); }
+.desktop-app .preview .artist-summary .artist-links { margin: 14px 0 22px; }
+.desktop-app .preview .artist-summary .section-title {
+  border-top: 1px solid var(--edge); padding-top: 14px;
+}
+.desktop-app .preview .album-section { margin-top: 28px; }
+.desktop-app .preview .album-card .cover { border-radius: 12px; }
+.desktop-app .preview .album-card>b { font-size: 15px; }
+.desktop-app .preview .album-card>span:not(.album-play) { font-size: 13px; }
+.desktop-app .preview .review-v2 .album-card:hover .cover { filter: brightness(1.08); }
+.desktop-app .preview .review-v2 :is(.library-heading,.directory-artist,.track-inspector,.queue-panel) {
+  background: var(--panel); border: 1px solid var(--edge); border-radius: 16px;
+}
+.desktop-app .preview .library-heading { padding: 20px; margin-bottom: 24px; }
+.desktop-app .preview .library-heading h1,
+.desktop-app .preview .artists-directory h1 { font-size: clamp(28px, 3vw, 42px); font-weight: 600; }
+.desktop-app .preview .artist-directory-grid { gap: 16px; }
+.desktop-app .preview .directory-artist { padding: 12px; }
+.desktop-app .preview .library-tracks .song-row { border-bottom: 1px solid var(--edge); }
+.desktop-app .preview .artist-detail-banner { border-radius: 16px 16px 0 0; overflow: hidden; }
+.desktop-app .preview .review-v2 .artist-detail-sheet {
+  background: var(--panel); border: 1px solid var(--edge);
+  border-radius: 16px; padding: clamp(20px, 2.5vw, 36px);
+}
+
+.desktop-app .preview .review-v2 .track-inspector {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: rgb(var(--art-rgb));
+  border-color: color-mix(in srgb, rgb(var(--art-rgb)) 65%, var(--edge));
+}
+.desktop-app .track-inspector .inspector-art-background {
+  position: absolute;
+  inset: -32px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(24px);
+  z-index: -2;
+  pointer-events: none;
+}
+.desktop-app .track-inspector::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #12151b45, #12151bd9 65%, #12151be8);
+  z-index: -1;
+  pointer-events: none;
+}
+.desktop-app .preview.light .track-inspector::before {
+  background: linear-gradient(180deg, #f8f8f442, #f8f8f4de 65%, #f8f8f4ed);
+}
+.desktop-app .track-inspector .inspector-lyrics {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 0;
+  padding: 8px 0;
+}
+.desktop-app .track-inspector .inspector-lyrics button {
+  display: block;
+  width: 100%;
+  padding: 9px 10px;
+  margin: 0 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--label);
+  font-size: clamp(20px, 1.5vw, 26px);
+  line-height: 1.65;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.desktop-app .track-inspector .inspector-lyrics button:hover,
+.desktop-app .track-inspector .inspector-lyrics button:focus-visible {
+  background: color-mix(in srgb, var(--label) 12%, transparent);
+}
+.desktop-app .track-inspector .inspector-lyrics button.active {
+  background: color-mix(in srgb, var(--label) 16%, transparent);
+  font-weight: 600;
+}
+.desktop-app .track-inspector .inspector-lyrics [dir="rtl"] {
+  direction: rtl;
+  font-family: "Vazirmatn", sans-serif;
+}
+.desktop-app .preview :is(.detail-track,.detail-release) { border-color: var(--edge); }
+.desktop-app .preview :is(.detail-track b,.detail-release b) { font-size: 16px; }
+.desktop-app .preview :is(.detail-track small,.detail-release small) { font-size: 14px; color: var(--caption); }
+.desktop-app .preview .listening-room .track-inspector { padding: 18px; }
+.desktop-app .preview .inspector-title h1 { font-size: clamp(20px, 1.8vw, 28px); }
+.desktop-app .preview .inspector-actions { gap: 8px; }
+.desktop-app .preview .review-v2 .player {
+  background: var(--panel); border: 1px solid var(--edge);
+  box-shadow: 0 8px 24px #0002;
+}
+.desktop-app .preview .review-v2 .player .refraction-surface { display: none; }
+.desktop-app .preview .review-v2 .player .transport .play-toggle {
+  background: var(--label); color: var(--room);
+}
+.desktop-app .preview .review-v2 :is(.icon-button,.lyrics-disclosure,.section-title>button) {
+  transition: background-color 160ms var(--ease-ui), color 160ms var(--ease-ui);
+}
+.desktop-app .preview .settings-modal { padding: 24px; }
+.desktop-app .preview .setting-row { min-height: 54px; }
+@media (prefers-reduced-motion: reduce) {
+  .desktop-app .preview .search-suggestions { animation: none; }
+}
+/* The sheet overlaps the portrait so its curved corner stays visible. */
+.desktop-app .preview .review-v2 .artist-detail-sheet {
+  position: relative;
+  z-index: 2;
+  border-radius: 0 72px 0 0;
+  margin-top: calc(-1 * var(--sheet-overlap));
+  background: var(--panel);
+}

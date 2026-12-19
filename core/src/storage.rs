@@ -1,8 +1,29 @@
 use sepotify_shared::{Track, UserPreferences};
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const MAX_RECENT_TRACKS: usize = 50;
 const MAX_RECENT_SEARCHES: usize = 20;
+
+pub fn append_log(msg: &str) {
+    let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let dir = base.join("Sepotify");
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("desktop.log");
+    if let Ok(meta) = std::fs::metadata(&path) {
+        if meta.len() > 1_000_000 {
+            let _ = std::fs::write(&path, "");
+        }
+    }
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        let _ = writeln!(f, "[{ts}] {msg}");
+    }
+}
 
 pub struct UserPreferencesStorage {
     path: PathBuf,

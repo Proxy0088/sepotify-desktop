@@ -1,0 +1,138 @@
+.desktop-app .desktop-toolbar {display:none!important}
+.desktop-app .preview {padding:0;height:100dvh;min-height:0}
+.desktop-app .app-window {width:100%;height:100%;max-width:none;max-height:none;min-height:0;border:0;border-radius:0;box-shadow:none}
+.desktop-menu-backdrop {position:absolute;inset:0;z-index:90}
+.desktop-track-menu {position:absolute;top:35%;left:40%;min-width:220px;max-height:55%;overflow:auto;background:var(--panel);color:var(--label);padding:8px;border:1px solid var(--edge);border-radius:12px;box-shadow:0 12px 30px #0005}
+.desktop-track-menu button {display:block;width:100%;text-align:left;padding:12px;border-radius:8px}
+.desktop-track-menu button:hover {background:var(--panel-active)}
+
+.desktop-app .home-feature .portrait-panel {aspect-ratio:1;align-self:start;overflow:hidden}
+.desktop-app .home-feature .artist-summary {min-height:0;max-height:475px;overflow:auto}
+.desktop-app .portrait-panel h1 {font-size:clamp(24px, 8cqw, 52px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Readable desktop text and controls */
+.desktop-app .review-v2 .nav-item {font-size:16px;min-height:44px}
+.desktop-app .review-v2 .playlist-item b,
+.desktop-app .review-v2 .listener b {font-size:15px}
+.desktop-app .review-v2 .playlist-item small,
+.desktop-app .review-v2 .listener small {font-size:13px;line-height:1.4}
+.desktop-app .review-v2 .sidebar-settings,
+.desktop-app .review-v2 .playlist-heading h2 {font-size:15px}
+.desktop-app .review-v2 .search-input-v2 input,
+.desktop-app .review-v2 .search-suggestions b {font-size:16px}
+.desktop-app .review-v2 .search-suggestions small,
+.desktop-app .review-v2 .current-page-label {font-size:13px}
+.desktop-app .review-v2 .song-main b,
+.desktop-app .review-v2 .explore-track b,
+.desktop-app .review-v2 .compact b {font-size:16px;line-height:1.35}
+.desktop-app .review-v2 .song-main small,
+.desktop-app .review-v2 .explore-track small,
+.desktop-app .review-v2 .compact small,
+.desktop-app .review-v2 .row-duration {font-size:14px;line-height:1.4}
+.desktop-app .review-v2 .artist-links button,
+.desktop-app .review-v2 .section-title>button,
+.desktop-app .review-v2 .lyrics-disclosure,
+.desktop-app .review-v2 .inspector-title>button,
+.desktop-app .review-v2 .track-inspector :is(dt,dd) {font-size:15px}
+.desktop-app .review-v2 .player .now-playing b {font-size:15px}
+.desktop-app .review-v2 .player .now-playing span,
+.desktop-app .review-v2 .player .playback-progress>span {font-size:13px}
+.desktop-app .review-v2 .detail-track small,
+.desktop-app .review-v2 .detail-release small,
+.desktop-app .review-v2 .inspector-lyrics p {font-size:15px;line-height:1.5}
+.desktop-app .review-v2 .player .now-playing {width:245px}
+.desktop-app .review-v2 .search-suggestions {max-height: min(520px,65vh)}
+.desktop-app .review-v2 .search-suggestions>button {min-height:66px}
+@media(max-width:1250px){
+ .desktop-app .review-v2 .player .now-playing {width:190px}
+ .desktop-app .review-v2 .player .now-playing span {font-size:12px}
+}
+
+/* Sepotify desktop design system */
+.desktop-app .preview {
+  --room:#141518; --panel:#1c1e22; --panel-active:#292b30;
+  --edge:#33353b; --label:#f2f2f4; --caption:#b7bac4;
+  --crimson:#c30d40; --accent-ink:#ff8bae;
+  font-family:system-ui,Vazirmatn,sans-serif;
+}
+.desktop-app .preview.light {
+  --room:#f1f1f3; --panel:#fafafb; --panel-active:#e4e5e9;
+  --edge:#c9cbd2; --label:#202127; --caption:#505460;
+  --accent-ink:#a5103d;
+}
+.desktop-app .preview .review-v2.app-window {
+  background:var(--room); color:var(--label);
+}
+.desktop-app .ambient-art {display:none}
+.desktop-app .review-v2 .sidebar {
+  background:var(--panel); backdrop-filter:none;
+  border-right:1px solid var(--edge);
+}
+.desktop-app .review-v2 {--side-space:240px}
+.desktop-app .review-v2 .sidebar {width:240px;min-width:0;padding:24px 16px}
+.desktop-app .review-v2.sidebar-hidden {--side-space:0px}
+.desktop-app .review-v2 .nav-item {height:44px;gap:12px;border-radius:8px;font-size:16px}
+.desktop-app .review-v2 .nav-item.selected {background:var(--panel-active);box-shadow:none}
+.desktop-app .review-v2 .brand {font-size:24px;font-weight:600;letter-spacing:-.03em}
+.desktop-app .review-v2 .playlist-heading {margin-top:24px}
+.desktop-app .review-v2 .playlist-item {gap:12px;padding:8px}
+.desktop-app .review-v2 .main-panel {background:var(--room)}
+.desktop-app .review-v2 .topbar {padding-inline:24px}
+.desktop-app .review-v2 .home-page,
+.desktop-app .review-v2 .library-page,
+.desktop-app .review-v2 .artists-directory {padding-inline:24px}
+.desktop-app .home-feature {gap:24px;max-width:1000px}
+.desktop-app .home-feature .artist-summary {
+  background:var(--panel);border:1px solid var(--edge);border-radius:16px;
+  padding:24px;max-height:none;align-self:stretch;
+}
+.desktop-app .portrait-panel h1 {letter-spacing:-.025em;font-weight:600}
+.desktop-app .review-v2 :is(h1,h2,h3) {font-weight:600}
+.desktop-app .review-v2 :is(.song-main,.explore-track,.detail-track,.detail-release) {
+  border-radius:8px;letter-spacing:normal;
+}
+.desktop-app .review-v2 :is(.song-row,.explore-track) {min-height:56px}
+.desktop-app .review-v2 :is(.song-row.current,.explore-track.selected) {
+  background:var(--panel-active);
+}
+.desktop-app .review-v2 :is(.song-row.current .song-main b,.track-inspector .inspector-lyrics p.active) {
+  color:var(--accent-ink);
+}
+.desktop-app .review-v2 :is(.search-input-v2,.search-suggestions,.track-inspector,.queue-panel,.artist-detail-sheet) {
+  background:var(--panel);color:var(--label);border:1px solid var(--edge);box-shadow:none;
+}
+.desktop-app .review-v2 .search-suggestions {padding:8px;border-radius:12px;box-shadow:0 12px 24px #0002}
+.desktop-app .review-v2 .search-suggestions>button {gap:12px;padding:8px;border-radius:8px}
+.desktop-app .review-v2 .player {
+  left:calc(var(--side-space) + 24px);right:24px;bottom:16px;
+}
+.desktop-app .review-v2 .refraction-surface {background:color-mix(in srgb,var(--panel) 75%,transparent)}
+.desktop-app .review-v2 .player :is(.now-playing span,.playback-progress>span) {font-variant-numeric:tabular-nums}
+.desktop-app .desktop-track-menu {background:var(--panel);color:var(--label);border-color:var(--edge)}
+.desktop-app .review-v2 :is(button,input):focus-visible {outline:2px solid var(--accent-ink);outline-offset:2px}
+.desktop-app .persian {font-family:Vazirmatn,system-ui,sans-serif;letter-spacing:normal}
+.desktop-app .review-v2 :is(button,input) {transition:background-color .15s,color .15s,border-color .15s}
+@media(prefers-reduced-motion:reduce) {
+ .desktop-app * {animation-duration:.01ms!important;transition-duration:.01ms!important}
+ .desktop-app .music-record {animation-play-state:paused!important}
+}
+
+.desktop-app .preview :is(.settings-modal,.auth-card,.toast,.desktop-track-menu) {
+  background:var(--panel);color:var(--label);border:1px solid var(--edge);
+  border-radius:16px;box-shadow:0 12px 32px rgb(0 0 0 / .14);
+}
+.desktop-app .preview .login-page,
+.desktop-app .preview .music-pixel-trail {background:var(--room);color:var(--label)}
+.desktop-app .preview .login-editorial h1 {font-weight:600;letter-spacing:-.03em}
+.desktop-app .preview :is(.setting-row,.glass-info,.auth-divider) {border-color:var(--edge)}
+.desktop-app .preview :is(.auth-submit,.hero-play,.inspector-play,.detail-play) {
+  background:var(--crimson);color:white;
+}
+.desktop-app .preview .artist-detail-sheet {background:var(--panel);border-radius:16px 16px 0 0}
+.desktop-app .preview :is(.detail-track,.detail-release,.queue-song) {border-color:var(--edge)}
+.desktop-app .preview .track-inspector :is(dt,dd),
+.desktop-app .preview .inspector-lyrics {line-height:1.5}
+.desktop-app .preview .search-suggestions small {color:var(--caption)}
+.desktop-app .preview .desktop-track-menu button {font-size:15px;line-height:1.4}
+.desktop-app .preview .desktop-track-menu button:hover {background:var(--panel-active)}
+.desktop-app .preview .persian {letter-spacing:normal}

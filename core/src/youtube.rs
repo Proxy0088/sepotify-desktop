@@ -3,15 +3,47 @@ use crate::http::{
 };
 use async_trait::async_trait;
 use futures::stream::{FuturesUnordered, StreamExt};
-use rustypipe::client::RustyPipe;
+use rustypipe::client::{ClientType, RustyPipe};
 use sepotify_shared::{MoodType, Track};
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const CACHE_TTL_SECS: u64 = 3 * 60 * 60;
 const BOT_BLOCK_COOLDOWN_SECS: u64 = 2 * 60;
+
+static YOUTUBE_1MB_CAPPED: AtomicBool = AtomicBool::new(false);
+static CF_WORKER_URL: OnceLock<RwLock<String>> = OnceLock::new();
+
+fn cf_worker_lock() -> &'static RwLock<String> {
+    CF_WORKER_URL.get_or_init(|| {
+        RwLock::new("https://sepotify-proxy.dadashtf.workers.dev".to_string())
+    })
+}
+
+pub fn set_cf_worker_url(url: &str) {
+    if let Ok(mut g) = cf_worker_lock().write() {
+        *g = url.trim().trim_end_matches('/').to_string();
+    }
+}
+
+pub fn cf_worker_proxy_url(target: &str) -> Option<String> {
+    let base = cf_worker_lock().read().ok()?.clone();
+    if base.is_empty() {
+        return None;
+    }
+    Some(format!("{base}/?url={}", urlencoding::encode(target)))
+}
+
+pub fn mark_youtube_1mb_capped() {
+    YOUTUBE_1MB_CAPPED.store(true, Ordering::Relaxed);
+}
+
+pub fn is_youtube_1mb_capped() -> bool {
+    YOUTUBE_1MB_CAPPED.load(Ordering::Relaxed)
+}
 
 #[async_trait]
 pub trait StreamSource: Send + Sync {
@@ -33,16 +65,55 @@ fn now_secs() -> u64 {
 }
 
 pub async fn is_stream_playable(url: &str, user_agent: &str) -> bool {
-    let resp = probe_client()
+    let p1_fut = probe_client()
         .get(url)
         .header("User-Agent", user_agent)
         .header("Range", "bytes=0-1")
-        .send()
-        .await;
-    match resp {
-        Ok(r) => r.status().as_u16() == 200 || r.status().as_u16() == 206,
-        Err(_) => false,
+        .send();
+
+    if url.contains("googlevideo.com") {
+        let p2_fut = probe_client()
+            .get(url)
+            .header("User-Agent", user_agent)
+            .header("Range", "bytes=1048576-1064959")
+            .send();
+        let (res1, res2) = tokio::join!(p1_fut, p2_fut);
+        let Ok(r) = res1 else {
+            return false;
+        };
+        let status = r.status().as_u16();
+        if status != 200 && status != 206 {
+            return false;
+        }
+        let ct = r
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_lowercase();
+        if ct.starts_with("text/") || ct.contains("json") || ct.contains("xml") {
+            return false;
+        }
+        return matches!(
+            res2,
+            Ok(r2) if matches!(r2.status().as_u16(), 200 | 206 | 416)
+        );
     }
+
+    let Ok(r) = p1_fut.await else {
+        return false;
+    };
+    let status = r.status().as_u16();
+    if status != 200 && status != 206 {
+        return false;
+    }
+    let ct = r
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_lowercase();
+    !(ct.starts_with("text/") || ct.contains("json") || ct.contains("xml"))
 }
 
 /// Primary `StreamSource` backed by `rustypipe` (pure Rust YouTube/YouTube Music Innertube client).
@@ -65,43 +136,57 @@ impl StreamSource for RustyPipeSource {
     }
 
     async fn resolve_video_id(&self, video_id: &str) -> Option<String> {
-        let player = self.client.query().player(video_id).await.ok()?;
-        let mut optimal: Option<(u32, String)> = None;
-        let mut best_mp4: Option<(u32, String)> = None;
-        let mut best_any: Option<(u32, String)> = None;
-
-        for stream in &player.audio_streams {
-            let url = stream.url.clone();
-            if url.is_empty() {
+        // Try Ios first (no JS deobfuscation needed, fast startup), then Tv/Desktop/Android.
+        let clients = [
+            ClientType::Ios,
+            ClientType::Tv,
+            ClientType::Desktop,
+            ClientType::Android,
+        ];
+        for client_type in clients {
+            let Ok(player) = self.client.query().player_from_client(video_id, client_type).await else {
                 continue;
-            }
-            let bitrate = stream.bitrate;
-            let is_mp4 = stream.mime.starts_with("audio/mp4");
-            if is_mp4 {
-                if (96_000..=165_000).contains(&bitrate)
-                    && optimal.as_ref().map(|(b, _)| bitrate > *b).unwrap_or(true)
-                {
-                    optimal = Some((bitrate, url.clone()));
+            };
+            let mut optimal: Option<(u32, String)> = None;
+            let mut best_mp4: Option<(u32, String)> = None;
+            let mut best_any: Option<(u32, String)> = None;
+
+            for stream in &player.audio_streams {
+                let url = stream.url.clone();
+                if url.is_empty() {
+                    continue;
                 }
-                if best_mp4.as_ref().map(|(b, _)| bitrate > *b).unwrap_or(true) {
-                    best_mp4 = Some((bitrate, url.clone()));
+                let bitrate = stream.bitrate;
+                let is_mp4 = stream.mime.starts_with("audio/mp4");
+                if is_mp4 {
+                    if (96_000..=165_000).contains(&bitrate)
+                        && optimal.as_ref().map(|(b, _)| bitrate > *b).unwrap_or(true)
+                    {
+                        optimal = Some((bitrate, url.clone()));
+                    }
+                    if best_mp4.as_ref().map(|(b, _)| bitrate > *b).unwrap_or(true) {
+                        best_mp4 = Some((bitrate, url.clone()));
+                    }
+                }
+                if best_any.as_ref().map(|(b, _)| bitrate > *b).unwrap_or(true) {
+                    best_any = Some((bitrate, url));
                 }
             }
-            if best_any.as_ref().map(|(b, _)| bitrate > *b).unwrap_or(true) {
-                best_any = Some((bitrate, url));
+
+            let Some(chosen) = optimal.or(best_mp4).or(best_any).map(|(_, u)| u) else {
+                continue;
+            };
+
+            if is_stream_playable(&chosen, user_agent_for_stream_url(&chosen)).await {
+                crate::storage::append_log(&format!(
+                    "RUSTYPIPE client={:?} c_param={}",
+                    client_type,
+                    chosen.split("c=").nth(1).and_then(|s| s.split('&').next()).unwrap_or("?")
+                ));
+                return Some(chosen);
             }
         }
-
-        let chosen = optimal
-            .or(best_mp4)
-            .or(best_any)
-            .map(|(_, u)| u)?;
-
-        if is_stream_playable(&chosen, user_agent_for_stream_url(&chosen)).await {
-            Some(chosen)
-        } else {
-            None
-        }
+        None
     }
 }
 
@@ -282,7 +367,8 @@ impl StreamSource for InvidiousSource {
                 }
                 let json = resp.json::<Value>().await.ok()?;
                 let formats = json.get("adaptiveFormats")?.as_array()?;
-                let mut best_url: Option<(i64, String)> = None;
+                let mut best_mp4: Option<(i64, String)> = None;
+                let mut best_any: Option<(i64, String)> = None;
                 for f in formats {
                     let typ = f.get("type").and_then(|v| v.as_str()).unwrap_or("");
                     if !typ.starts_with("audio/") {
@@ -296,11 +382,16 @@ impl StreamSource for InvidiousSource {
                         .get("bitrate")
                         .and_then(|v| v.as_str().and_then(|s| s.parse::<i64>().ok()).or_else(|| v.as_i64()))
                         .unwrap_or(0);
-                    if best_url.as_ref().map(|(b, _)| br > *b).unwrap_or(true) {
-                        best_url = Some((br, u.to_string()));
+                    if typ.starts_with("audio/mp4")
+                        && best_mp4.as_ref().map(|(b, _)| br > *b).unwrap_or(true)
+                    {
+                        best_mp4 = Some((br, u.to_string()));
+                    }
+                    if best_any.as_ref().map(|(b, _)| br > *b).unwrap_or(true) {
+                        best_any = Some((br, u.to_string()));
                     }
                 }
-                let candidate = best_url?.1;
+                let candidate = best_mp4.or(best_any)?.1;
                 if is_stream_playable(&candidate, BROWSER_UA).await {
                     Some(candidate)
                 } else {
@@ -309,7 +400,8 @@ impl StreamSource for InvidiousSource {
             });
         }
 
-        while let Some(res) = futs.next().await {
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(2500);
+        while let Ok(Some(res)) = tokio::time::timeout_at(deadline, futs.next()).await {
             if res.is_some() {
                 return res;
             }
@@ -351,18 +443,25 @@ impl StreamSource for PipedSource {
                 }
                 let json = resp.json::<Value>().await.ok()?;
                 let streams = json.get("audioStreams")?.as_array()?;
-                let mut best_url: Option<(i64, String)> = None;
+                let mut best_mp4: Option<(i64, String)> = None;
+                let mut best_any: Option<(i64, String)> = None;
                 for s in streams {
                     let u = s.get("url").and_then(|v| v.as_str()).unwrap_or("");
                     if u.is_empty() {
                         continue;
                     }
+                    let mime = s.get("mimeType").and_then(|v| v.as_str()).unwrap_or("");
                     let br = s.get("bitrate").and_then(|v| v.as_i64()).unwrap_or(0);
-                    if best_url.as_ref().map(|(b, _)| br > *b).unwrap_or(true) {
-                        best_url = Some((br, u.to_string()));
+                    if mime.starts_with("audio/mp4")
+                        && best_mp4.as_ref().map(|(b, _)| br > *b).unwrap_or(true)
+                    {
+                        best_mp4 = Some((br, u.to_string()));
+                    }
+                    if best_any.as_ref().map(|(b, _)| br > *b).unwrap_or(true) {
+                        best_any = Some((br, u.to_string()));
                     }
                 }
-                let candidate = best_url?.1;
+                let candidate = best_mp4.or(best_any)?.1;
                 if is_stream_playable(&candidate, BROWSER_UA).await {
                     Some(candidate)
                 } else {
@@ -371,9 +470,106 @@ impl StreamSource for PipedSource {
             });
         }
 
-        while let Some(res) = futs.next().await {
+        let deadline2 = tokio::time::Instant::now() + std::time::Duration::from_millis(2500);
+        while let Ok(Some(res)) = tokio::time::timeout_at(deadline2, futs.next()).await {
             if res.is_some() {
                 return res;
+            }
+        }
+        None
+    }
+}
+
+pub struct CloudflareWorkerSource;
+
+#[async_trait]
+impl StreamSource for CloudflareWorkerSource {
+    fn name(&self) -> &'static str {
+        "cloudflare_worker"
+    }
+
+    async fn resolve_video_id(&self, video_id: &str) -> Option<String> {
+        let Some(player_proxy_url) = cf_worker_proxy_url(
+            "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
+        ) else {
+            return None;
+        };
+
+        // Try IOS first, then ANDROID_VR via the Cloudflare Worker
+        for cfg in [INNERTUBE_CLIENTS[1].client_id, INNERTUBE_CLIENTS[0].client_id] {
+            let cfg_ref = INNERTUBE_CLIENTS.iter().find(|c| c.client_id == cfg)?;
+            let mut client_obj = json!({
+                "clientName": cfg_ref.client_name,
+                "clientVersion": cfg_ref.client_version,
+                "hl": "en",
+                "gl": "US",
+                "osName": cfg_ref.os_name,
+                "osVersion": cfg_ref.os_version,
+            });
+            if let Some(sdk) = cfg_ref.android_sdk {
+                client_obj["androidSdkVersion"] = json!(sdk);
+            }
+            if let Some(model) = cfg_ref.device_model {
+                client_obj["deviceModel"] = json!(model);
+            }
+            let payload = json!({
+                "videoId": video_id,
+                "context": { "client": client_obj },
+                "contentCheckOk": true,
+                "racyCheckOk": true,
+            });
+
+            let Ok(r) = shared_client()
+                .post(&player_proxy_url)
+                .header("Content-Type", "application/json")
+                .header("User-Agent", cfg_ref.user_agent)
+                .header("X-YouTube-Client-Name", cfg_ref.client_id)
+                .header("X-YouTube-Client-Version", cfg_ref.client_version)
+                .json(&payload)
+                .send()
+                .await
+            else {
+                continue;
+            };
+            if !r.status().is_success() {
+                continue;
+            }
+            let Ok(val) = r.json::<Value>().await else {
+                continue;
+            };
+            if val.pointer("/playabilityStatus/status").and_then(|v| v.as_str()) != Some("OK") {
+                continue;
+            }
+            let Some(formats) = val.pointer("/streamingData/adaptiveFormats").and_then(|v| v.as_array()) else {
+                continue;
+            };
+            let mut best_mp4: Option<(i64, String)> = None;
+            let mut best_any: Option<(i64, String)> = None;
+            for f in formats {
+                let mime = f.get("mimeType").and_then(|v| v.as_str()).unwrap_or("");
+                if !mime.starts_with("audio/") {
+                    continue;
+                }
+                let url = f.get("url").and_then(|v| v.as_str()).unwrap_or("");
+                if url.is_empty() {
+                    continue;
+                }
+                let br = f.get("bitrate").and_then(|v| v.as_i64()).unwrap_or(0);
+                if mime.starts_with("audio/mp4")
+                    && best_mp4.as_ref().map(|(b, _)| br > *b).unwrap_or(true)
+                {
+                    best_mp4 = Some((br, url.to_string()));
+                }
+                if best_any.as_ref().map(|(b, _)| br > *b).unwrap_or(true) {
+                    best_any = Some((br, url.to_string()));
+                }
+            }
+            if let Some(chosen) = best_mp4.or(best_any).map(|(_, u)| u) {
+                if let Some(proxied) = cf_worker_proxy_url(&chosen) {
+                    if is_stream_playable(&proxied, cfg_ref.user_agent).await {
+                        return Some(proxied);
+                    }
+                }
             }
         }
         None
@@ -397,12 +593,13 @@ impl StreamResolver {
     pub fn new() -> Self {
         let last_bot_block = Arc::new(RwLock::new(0));
         let sources: Vec<Arc<dyn StreamSource>> = vec![
+            Arc::new(RustyPipeSource::new()),
             Arc::new(InnertubeFallbackSource {
                 last_bot_block: last_bot_block.clone(),
             }),
-            Arc::new(RustyPipeSource::new()),
             Arc::new(InvidiousSource),
             Arc::new(PipedSource),
+            Arc::new(CloudflareWorkerSource),
         ];
         Self {
             sources,
@@ -413,6 +610,7 @@ impl StreamResolver {
     }
 
     pub fn clear_cache(&self) {
+        YOUTUBE_1MB_CAPPED.store(false, Ordering::Relaxed);
         if let Ok(mut c) = self.stream_cache.write() {
             c.clear();
         }
@@ -504,6 +702,60 @@ pub fn is_track_match(
 ) -> bool {
     Self::track_match_score(expected_artist, expected_title, cand_artist, cand_title) > 0
 }
+
+    pub async fn find_matching_video_ids(&self, artist: &str, title: &str) -> Vec<String> {
+        let key = Self::track_key(artist, title);
+        if let Ok(map) = self.track_to_video_id.read() {
+            if let Some(vid) = map.get(&key) {
+                return vec![vid.clone()];
+            }
+        }
+
+        let query = format!("{artist} {title}").trim().to_string();
+        let mut candidates: Vec<(i32, String)> = Vec::new();
+
+        let rp = RustyPipe::new();
+        if let Ok(res) = rp.query().music_search_tracks(&query).await {
+            let items: Vec<_> = res.items.items.into_iter().take(10).collect();
+            for item in &items {
+                let cand_artist = item
+                    .artists
+                    .iter()
+                    .map(|a| a.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let score = Self::track_match_score(artist, title, &cand_artist, &item.name);
+                if score > 0 {
+                    candidates.push((score, item.id.clone()));
+                }
+            }
+            candidates.sort_by(|a, b| b.0.cmp(&a.0));
+            if candidates.is_empty() {
+                for item in items.into_iter().take(3) {
+                    candidates.push((1, item.id));
+                }
+            }
+        }
+
+        if !candidates.is_empty() {
+            let mut out: Vec<String> = Vec::new();
+            for (_, vid) in candidates {
+                if !out.contains(&vid) {
+                    out.push(vid);
+                    if out.len() >= 3 {
+                        break;
+                    }
+                }
+            }
+            return out;
+        }
+
+        if let Some(vid) = self.find_matching_video_id(artist, title).await {
+            vec![vid]
+        } else {
+            Vec::new()
+        }
+    }
 
     pub async fn find_matching_video_id(&self, artist: &str, title: &str) -> Option<String> {
         let key = Self::track_key(artist, title);
@@ -646,7 +898,7 @@ pub fn is_track_match(
             return None;
         }
 
-        let mut video_id = trimmed.to_string();
+        let mut candidate_ids: Vec<String> = vec![trimmed.to_string()];
         let mut parsed_artist = String::new();
         let mut parsed_title = String::new();
 
@@ -665,66 +917,79 @@ pub fn is_track_match(
                 }
             }
 
-            if let Some(vid) = self
-                .find_matching_video_id(&parsed_artist, &parsed_title)
-                .await
-            {
-                video_id = vid;
-            } else if !parsed_title.is_empty() {
-                return Self::resolve_via_audius(&parsed_artist, &parsed_title).await;
-            } else {
+            if force_refresh {
+                if let Ok(mut map) = self.track_to_video_id.write() {
+                    map.remove(&Self::track_key(&parsed_artist, &parsed_title));
+                }
+            }
+
+            candidate_ids = self
+                .find_matching_video_ids(&parsed_artist, &parsed_title)
+                .await;
+            if candidate_ids.is_empty() {
+                if !parsed_title.is_empty() {
+                    return Self::resolve_via_audius(&parsed_artist, &parsed_title).await;
+                }
                 return None;
             }
         }
 
-        if !force_refresh {
-            if let Ok(cache) = self.stream_cache.read() {
-                if let Some(entry) = cache.get(&video_id) {
-                    if now_secs().saturating_sub(entry.timestamp_secs) < CACHE_TTL_SECS {
-                        return Some(entry.url.clone());
+        for video_id in candidate_ids {
+            if !force_refresh {
+                if let Ok(cache) = self.stream_cache.read() {
+                    if let Some(entry) = cache.get(&video_id) {
+                        if now_secs().saturating_sub(entry.timestamp_secs) < CACHE_TTL_SECS {
+                            return Some(entry.url.clone());
+                        }
                     }
                 }
+            } else if let Ok(mut cache) = self.stream_cache.write() {
+                cache.remove(&video_id);
             }
-        } else if let Ok(mut cache) = self.stream_cache.write() {
-            cache.remove(&video_id);
-        }
 
-        let recently_bot_blocked = self
-            .last_bot_block
-            .read()
-            .map(|ts| now_secs().saturating_sub(*ts) < BOT_BLOCK_COOLDOWN_SECS)
-            .unwrap_or(false);
+            let recently_bot_blocked = self
+                .last_bot_block
+                .read()
+                .map(|ts| now_secs().saturating_sub(*ts) < BOT_BLOCK_COOLDOWN_SECS)
+                .unwrap_or(false);
 
-        for src in &self.sources {
-            if recently_bot_blocked && src.name() == "innertube" {
-                continue;
-            }
-            if let Some(url) = src.resolve_video_id(&video_id).await {
-                if let Ok(mut cache) = self.stream_cache.write() {
-                    cache.insert(
-                        video_id.clone(),
-                        CachedStream {
-                            url: url.clone(),
-                            timestamp_secs: now_secs(),
-                        },
-                    );
+            for src in &self.sources {
+                if recently_bot_blocked && src.name() == "innertube" {
+                    continue;
                 }
-                return Some(url);
-            }
-        }
-
-        if recently_bot_blocked {
-            if let Some(url) = self.sources[0].resolve_video_id(&video_id).await {
-                if let Ok(mut cache) = self.stream_cache.write() {
-                    cache.insert(
-                        video_id,
-                        CachedStream {
-                            url: url.clone(),
-                            timestamp_secs: now_secs(),
-                        },
-                    );
+                if let Some(url) = src.resolve_video_id(&video_id).await {
+                    crate::storage::append_log(&format!("RESOLVED vid={video_id} via={}", src.name()));
+                    if !parsed_title.is_empty() {
+                        if let Ok(mut map) = self.track_to_video_id.write() {
+                            map.insert(Self::track_key(&parsed_artist, &parsed_title), video_id.clone());
+                        }
+                    }
+                    if let Ok(mut cache) = self.stream_cache.write() {
+                        cache.insert(
+                            video_id.clone(),
+                            CachedStream {
+                                url: url.clone(),
+                                timestamp_secs: now_secs(),
+                            },
+                        );
+                    }
+                    return Some(url);
                 }
-                return Some(url);
+            }
+
+            if recently_bot_blocked {
+                if let Some(url) = self.sources[0].resolve_video_id(&video_id).await {
+                    if let Ok(mut cache) = self.stream_cache.write() {
+                        cache.insert(
+                            video_id,
+                            CachedStream {
+                                url: url.clone(),
+                                timestamp_secs: now_secs(),
+                            },
+                        );
+                    }
+                    return Some(url);
+                }
             }
         }
 
@@ -742,7 +1007,9 @@ fn track_item_to_track(item: rustypipe::model::TrackItem) -> Track {
         .map(|a| a.name.as_str())
         .collect::<Vec<_>>()
         .join(", ");
-    let cover = item.cover.last().map(|c| c.url.clone());
+    let cover = item.cover.iter()
+        .max_by_key(|c| u64::from(c.width) * u64::from(c.height))
+        .map(|c| c.url.clone());
     Track {
         id: format!("yt-{}", item.id),
         title: item.name,

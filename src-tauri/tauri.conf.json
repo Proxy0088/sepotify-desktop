@@ -4,22 +4,22 @@
   "version": "0.1.0",
   "identifier": "com.sepotify.desktop",
   "build": {
-    "beforeDevCommand": "trunk serve --config ui/Trunk.toml",
-    "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "trunk build --config ui/Trunk.toml --release",
-    "frontendDist": "../ui/dist"
+    "beforeDevCommand": "npm run dev --prefix prototype -- --mode desktop --port 3002",
+    "devUrl": "http://127.0.0.1:3002",
+    "beforeBuildCommand": "npm run build --prefix prototype -- --mode desktop",
+    "frontendDist": "../prototype/dist"
   },
   "app": {
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "AURA — Sepotify",
+        "title": "Sepotify",
         "width": 1672,
         "height": 941,
         "minWidth": 1100,
         "minHeight": 700,
         "decorations": false,
-        "transparent": true,
+        "transparent": false,
         "center": true
       }
     ],
@@ -29,7 +29,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"

@@ -1,0 +1,12 @@
+import {createRoot} from 'react-dom/client';
+import './glass-utilities.css';
+import './motion-tokens.css';
+import DesktopApp from './DesktopApp';
+import WindowFrame from './WindowFrame';
+import './desktop.css';
+import './desktop-polish.css';
+import './desktop-motion.css';
+import './artwork-theme.css';
+import './skeleton-layout.css';
+document.body.classList.add('desktop-app');
+createRoot(document.getElementById('root')).render(<WindowFrame><DesktopApp/></WindowFrame>);

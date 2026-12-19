@@ -127,17 +127,31 @@ pub async fn search(query: &str, is_national_net: bool) -> Vec<Track> {
 pub async fn search_itunes(query: &str, limit: usize) -> Vec<Track> {
     let enc = urlencoding::encode(query.trim());
     let url = format!("https://itunes.apple.com/search?term={enc}&entity=song&limit={limit}");
-    let Ok(resp) = shared_client()
+    let resp = match shared_client()
         .get(&url)
         .header("User-Agent", DESKTOP_UA)
         .send()
         .await
-    else {
-        return Vec::new();
+    {
+        Ok(r) if r.status().is_success() => r,
+        _ => {
+            let Some(cf_url) = crate::youtube::cf_worker_proxy_url(&url) else {
+                return Vec::new();
+            };
+            let Ok(r2) = shared_client()
+                .get(&cf_url)
+                .header("User-Agent", DESKTOP_UA)
+                .send()
+                .await
+            else {
+                return Vec::new();
+            };
+            if !r2.status().is_success() {
+                return Vec::new();
+            }
+            r2
+        }
     };
-    if !resp.status().is_success() {
-        return Vec::new();
-    }
     let Ok(json) = resp.json::<Value>().await else {
         return Vec::new();
     };
@@ -669,19 +683,24 @@ pub async fn search_archive_org_audio(query: &str, limit: usize) -> Vec<Track> {
 /// Resolves a track's direct playable audio URL on demand (matches Kotlin `resolveTrackAudio`).
 pub async fn resolve_track_audio(track: &Track, force_refresh: bool) -> Track {
     let lower = track.url.to_lowercase();
-    if lower.ends_with(".mp3")
-        || lower.contains(".mp3?")
-        || lower.ends_with(".mp4")
-        || lower.contains(".mp4?")
-        || lower.ends_with(".m4a")
-        || lower.contains(".m4a?")
-        || lower.ends_with(".aac")
-        || lower.ends_with(".ogg")
-        || lower.ends_with(".flac")
-        || lower.contains("discoveryprovider.audius.co/")
-        || lower.contains("aac.saavncdn.com/")
-        || lower.contains("archive.org/download/")
-        || (!track.url.is_empty() && !track.url.contains("youtube.com") && !track.url.contains("musicdel.ir"))
+    let is_ephemeral_yt = lower.contains("youtube.com")
+        || lower.contains("youtu.be")
+        || lower.contains("googlevideo.com");
+    if !force_refresh
+        && !is_ephemeral_yt
+        && (lower.ends_with(".mp3")
+            || lower.contains(".mp3?")
+            || lower.ends_with(".mp4")
+            || lower.contains(".mp4?")
+            || lower.ends_with(".m4a")
+            || lower.contains(".m4a?")
+            || lower.ends_with(".aac")
+            || lower.ends_with(".ogg")
+            || lower.ends_with(".flac")
+            || lower.contains("discoveryprovider.audius.co/")
+            || lower.contains("aac.saavncdn.com/")
+            || lower.contains("archive.org/download/")
+            || (!track.url.is_empty() && !lower.contains("musicdel.ir")))
     {
         return track.clone();
     }
@@ -708,18 +727,36 @@ pub async fn resolve_track_audio(track: &Track, force_refresh: bool) -> Track {
         track.id.clone()
     };
 
-    if let Some(stream_url) = StreamResolver::global()
-        .resolve_stream_url(&identifier, force_refresh)
-        .await
-    {
+    let prefer_uncapped = force_refresh || crate::youtube::is_youtube_1mb_capped();
+    if !prefer_uncapped {
+        if let Some(stream_url) = StreamResolver::global()
+            .resolve_stream_url(&identifier, false)
+            .await
+        {
+            let mut copy = track.clone();
+            copy.url = stream_url;
+            return copy;
+        }
+    }
+
+    // Fallback to Audius / Saavn / MusicDel / Musics-Fa / Archive.org in parallel
+    // (Also runs first on force_refresh after a mid-stream YouTube 403/1MB cap.)
+    let q = format!("{} {}", track.artist, track.title);
+    let q_trim = q.trim();
+    let (audius_url, saavn_hits, md_hits, mf_hits, arch_hits) = tokio::join!(
+        StreamResolver::resolve_via_audius(&track.artist, &track.title),
+        search_saavn_open(q_trim, 5),
+        search_musicdel(q_trim),
+        search_musics_fa(q_trim, 5),
+        search_archive_org_audio(q_trim, 5)
+    );
+
+    if let Some(url) = audius_url {
         let mut copy = track.clone();
-        copy.url = stream_url;
+        copy.url = url;
         return copy;
     }
 
-    // Fallback to Saavn Open direct 320kbps AAC only if the returned track actually matches
-    let q = format!("{} {}", track.artist, track.title);
-    let saavn_hits = search_saavn_open(q.trim(), 5).await;
     if let Some(hit) = saavn_hits.into_iter().find(|t| {
         !t.url.is_empty()
             && StreamResolver::is_track_match(&track.artist, &track.title, &t.artist, &t.title)
@@ -727,6 +764,50 @@ pub async fn resolve_track_audio(track: &Track, force_refresh: bool) -> Track {
         let mut copy = track.clone();
         copy.url = hit.url;
         return copy;
+    }
+
+    for hit in md_hits.into_iter().chain(mf_hits.into_iter()) {
+        if StreamResolver::is_track_match(&track.artist, &track.title, &hit.artist, &hit.title) {
+            let resolved_url = if hit.url.contains("musicdel.ir") || hit.url.contains("single-tracks") {
+                resolve_musicdel_mp3(&hit.url).await.unwrap_or_default()
+            } else {
+                hit.url
+            };
+            if !resolved_url.is_empty() {
+                let mut copy = track.clone();
+                copy.url = resolved_url;
+                return copy;
+            }
+        }
+    }
+
+    if let Some(hit) = arch_hits.into_iter().find(|t| {
+        !t.url.is_empty()
+            && StreamResolver::is_track_match(&track.artist, &track.title, &t.artist, &t.title)
+    }) {
+        let mut copy = track.clone();
+        copy.url = hit.url;
+        return copy;
+    }
+
+    if prefer_uncapped {
+        let alt_id = if force_refresh && track.id.starts_with("yt-") && !track.title.is_empty() {
+            format!(
+                "yt-alt?artist={}&title={}",
+                urlencoding::encode(&track.artist),
+                urlencoding::encode(&track.title)
+            )
+        } else {
+            identifier.clone()
+        };
+        if let Some(stream_url) = StreamResolver::global()
+            .resolve_stream_url(&alt_id, force_refresh)
+            .await
+        {
+            let mut copy = track.clone();
+            copy.url = stream_url;
+            return copy;
+        }
     }
 
     track.clone()

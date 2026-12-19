@@ -1,7 +1,12 @@
 target/
+/Sepotify.exe
 ui/dist/
 rustypipe_cache.json
 *.log
 *.tmp
 .DS_Store
 Thumbs.db
+
+prototype/node_modules/
+prototype/dist/
+rustypipe_reports/

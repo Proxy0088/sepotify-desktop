@@ -1,0 +1,15 @@
+[package]
+name = "sepotify-native"
+version.workspace = true
+edition.workspace = true
+autobins = false
+
+[dependencies]
+rust-glass = { path = "../vendor/rust-glass/crates/rust-glass" }
+sepotify-core = { path = "../core" }
+sepotify-shared = { path = "../shared" }
+tokio = { version = "1", features = ["full"] }
+image = { version = "0.25", default-features = false, features = ["png","jpeg","webp"] }
+rodio = { version = "0.21", features = ["symphonia-all"] }
+reqwest = {version = "0.12", default-features = false, features = ["rustls-tls"] }
+souvlaki = "0.8"

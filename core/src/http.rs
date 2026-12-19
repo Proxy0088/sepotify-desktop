@@ -68,9 +68,13 @@ pub async fn resolve_doh(host: &str) -> Vec<IpAddr> {
 
 /// Matches native Innertube User-Agent on googlevideo.com URLs to avoid HTTP 403.
 pub fn user_agent_for_stream_url(url: &str) -> &'static str {
-    if url.contains("googlevideo.com") && url.contains("c=IOS") {
+    if url.contains("googlevideo.com")
+        && (url.contains("c=IOS") || url.contains("c%3DIOS"))
+    {
         IOS_YT_UA
-    } else if url.contains("googlevideo.com") && url.contains("c=ANDROID_VR") {
+    } else if url.contains("googlevideo.com")
+        && (url.contains("c=ANDROID_VR") || url.contains("c%3DANDROID_VR"))
+    {
         ANDROID_VR_UA
     } else {
         BROWSER_UA

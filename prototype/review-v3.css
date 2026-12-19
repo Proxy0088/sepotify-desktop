@@ -1,0 +1,326 @@
+/* Return the sidebar to the attached layout. Only the player floats. */
+.review-v2{--side-space:208px;grid-template-rows:minmax(0,1fr)}
+.review-v2 .sidebar{left:0;top:0;bottom:0;width:var(--side-space);min-width:208px;border-radius:0;border:0;border-right:1px solid #ffffff0b;backdrop-filter:blur(16px);background:#15180fc4;box-shadow:none;padding:26px 16px 20px}
+.review-v2.sidebar-hidden{--side-space:0px}
+.review-v2 .sidebar nav{gap:5px}
+.review-v2 .nav-item{height:43px}
+.review-v2 .playlist-item{padding:7px 5px}
+.review-v2 .playlist-heading{margin-top:24px}
+.review-v2 .main-panel{grid-row:1;grid-column:2;padding-bottom:0}
+.review-v2 .home-page,.review-v2 .library-page,.review-v2 .artists-directory,.review-v2 .artist-detail-v2{padding-bottom:125px}
+.review-v2 .listening-room{padding-bottom:125px}
+.review-v2 .listening-room.is-focused{padding-bottom:118px}
+.review-v2 .player{position:absolute;grid-row:auto;grid-column:auto;bottom:18px;left:calc(var(--side-space) + 22px);right:22px;height:76px;padding:0 22px;border-radius:999px;border:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;overflow:hidden;isolation:isolate;gap:14px;transition:left .32s cubic-bezier(.23,1,.32,1);z-index:30}
+.refractive-glass{position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;overflow:hidden}
+.glass-filter-definitions{position:absolute;pointer-events:none}
+.refraction-surface{position:absolute;inset:0;border-radius:inherit;background:transparent;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.review-v2 .player .now-playing{width:218px;gap:10px}
+.review-v2 .player .now-playing>.cover{width:43px;height:43px;border-radius:50%}
+.review-v2 .player .now-playing b{font-size:11px}
+.review-v2 .player .now-playing span{font-size:9px}
+.review-v2 .player .transport{gap:2px}
+.review-v2 .player .playback-progress{gap:9px}
+.review-v2 .queue-panel{bottom:111px}
+.light .review-v2 .sidebar{background:#e8e7dac7;box-shadow:none;border:0;border-right:1px solid #3443290b}
+.light .review-v2 .player{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;border:0}
+@media(max-width:1250px){.review-v2{--side-space:195px}.review-v2 .sidebar{min-width:195px;padding:23px 14px 18px}.review-v2 .player{left:calc(var(--side-space) + 18px);right:18px;padding:0 18px;gap:10px}.review-v2 .player .now-playing{width:190px}.review-v2 .player .volume-slider{display:none}.review-v2 .player .player-actions .icon-button{width:27px}}
+@media(max-width:1050px){.review-v2 .player .now-playing{width:165px}.review-v2 .player .now-playing .icon-button{display:none}.review-v2 .player .now-playing>.cover{width:36px;height:36px}.review-v2 .player{padding:0 15px;gap:9px;height:70px}.review-v2 .player .player-actions .icon-button{width:24px}.review-v2 .player .player-actions svg{width:13px}}
+@media(prefers-reduced-motion:reduce){.review-v2 .player{transition:none!important}}
+
+/* Readable detail panels and artwork-tinted transport. */
+.review-v2.app-window .sidebar,
+.light .review-v2.app-window:not(.page-artist) .sidebar {
+  backdrop-filter: blur(6px);
+  background: rgb(20 24 18 / .32);
+}
+.light .review-v2.app-window .sidebar,
+.light .review-v2.app-window:not(.page-artist) .sidebar { background: rgb(246 245 233 / .31); }
+.review-v2 .player .now-playing b { font-size: 13px; }
+.review-v2 .player .now-playing span,.review-v2 .playback-progress>span { font-size: 11px; }
+
+.artist-summary .summary-profile .cover { width:48px;height:48px; }
+.artist-summary .summary-profile h2 { font-size:22px; }
+.artist-summary .summary-profile p,.artist-summary .about p { font-size:15px;line-height:1.55;max-width:48ch; }
+.artist-summary .artist-links button,.artist-summary .section-title>button { font-size:13px;min-height:32px; }
+.artist-summary .about h3,.artist-summary .section-title h3 { font-size:18px; }
+.artist-summary .compact { min-height:51px; }
+.artist-summary .compact .cover { width:38px;height:38px; }
+.artist-summary .compact b,.explore-track b { font-size:15px; }
+.artist-summary .compact small,.explore-track small,.enter-focus { font-size:13px; }
+.light .artist-summary :is(.about p,.summary-profile p,.artist-links button,.compact small,.section-title>button) {color:#46533d;}
+
+/* The middle column reserves only the exposed portion of the record. */
+.page-discover {
+  --panel-height: max(300px, calc(100dvh - 284px));
+  --exposed-record: min(27%, calc(var(--panel-height) * .55));
+  --sleeve-width: clamp(200px, 30%, 490px);
+  --result-gap: clamp(12px, 1.2vw, 22px);
+}
+.listening-room:not(.is-focused) {
+  grid-template-columns: minmax(0,1fr) var(--exposed-record) var(--sleeve-width);
+  column-gap: 0;
+}
+.listening-room:not(.is-focused) .explore-results { margin-inline-end:var(--result-gap); }
+.listening-room:not(.is-focused) .record-stage {
+  height:var(--panel-height);
+  min-height:0;
+  justify-content:center;
+  align-items:flex-start;
+  padding:0;
+}
+.listening-room:not(.is-focused) .record-assembly {
+  width:min(174%,calc(var(--panel-height) - 48px),640px);
+  max-width:none;
+}
+/* The bearing is bolted to the deck. Only the arm pivots over the grooves. */
+.record-assembly { container-type:inline-size; }
+.tonearm-base {
+  position:absolute;left:8%;top:9%;width:5.8%;aspect-ratio:1;
+  transform:translate(-50%,-50%);z-index:2;pointer-events:none;
+  border-radius:50%;background:radial-gradient(circle,#262931 44%,#777b82 48%,#393c44 63%,#17191e 70%);
+  box-shadow:1px 3px 4px #0007;
+}
+.tonearm-base::after {
+  content:"";position:absolute;inset:30%;border-radius:50%;
+  background:linear-gradient(145deg,#dcdbd5,#60646a);
+}
+.tonearm {
+  position:absolute;top:50%;left:50%;height:650%;width:19%;
+  transform:translateX(-50%) rotate(18deg);transform-origin:50% 0;
+  transition:transform 650ms cubic-bezier(.22,.7,.25,1);
+}
+.tonearm.tracking { transform:translateX(-50%) rotate(var(--tracking-angle)); }
+.tonearm-shaft {
+  position:absolute;inset:0 10% 12%;border-radius:1cqw;
+  background:linear-gradient(90deg,#42474d,#d7d9d8 36%,#999fa2 62%,#383e45);
+  box-shadow:1px 2px 2px #0007;
+}
+.tonearm-weight {
+  position:absolute;left:-90%;width:280%;height:15%;bottom:98%;border-radius:.5cqw;
+  background:repeating-linear-gradient(0deg,#484c51 0 2px,#666a71 2px 3px);
+}
+.tonearm-cartridge {
+  position:absolute;bottom:0;left:-75%;width:250%;height:19%;
+  transform-origin:50% 0;transform:rotate(-13deg);border-radius:.5cqw .5cqw .8cqw .8cqw;
+  background:linear-gradient(90deg,#1d2026,#53565b 47%,#26292f);box-shadow:1px 2px 3px #0008;
+}
+.tonearm-cartridge::after {
+  content:"";position:absolute;bottom:-6%;left:30%;width:40%;height:14%;
+  background:#ae3850;border-radius:0 0 50% 50%;
+}
+@media(prefers-reduced-motion:reduce) { .tonearm {transition:none;} }
+.record-focus-tip {
+  position:absolute;left:27%;top:50%;transform:translate(-50%,-50%);
+  pointer-events:none;z-index:3;white-space:nowrap;padding:7px 11px;
+  background:var(--panel);color:var(--label);border:1px solid var(--edge);
+  border-radius:7px;font-size:13px;
+}
+.inspector-details .cover-focus {
+  display:block;width:100%;padding:0;background:transparent;
+}
+
+.listening-room:not(.is-focused) .track-inspector { z-index:2; }
+.page-discover .search-header-v2 .search-anchor {
+  width:calc(100% - var(--sleeve-width) - var(--exposed-record) - var(--result-gap));
+}
+.page-discover.sidebar-hidden .search-header-v2 .search-anchor {
+  width:calc(100% - var(--sleeve-width) - var(--exposed-record) - var(--result-gap) - 55px);
+}
+.page-discover .search-anchor .search-suggestions { min-width:0; }
+.listening-room .track-inspector {
+  height:var(--panel-height);
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.inspector-details,.track-inspector .inspector-lyrics {
+  flex:1;min-height:0;max-height:none;overflow:auto;scrollbar-width:thin;
+}
+.inspector-details .inspector-cover {
+  max-width:min(100%,max(125px,calc(var(--panel-height) - 295px)));
+  margin:0 auto 16px;
+}
+.inspector-title h1 { font-size:clamp(23px,1.8vw,32px); }
+.inspector-title>button,.track-inspector dl,.inspector-actions button,.inspector-back { font-size:15px;line-height:1.45; }
+.track-inspector dl { margin:16px 0 3px; }
+.track-inspector dl>div { margin-bottom:8px; }
+.track-inspector dt,.track-inspector dd { color:#d5dccd; }
+.light .track-inspector dt,.light .track-inspector dd,.light .inspector-title>button,.light .lyrics-disclosure {color:#405037;}
+.inspector-actions { display:flex;align-items:center;gap:12px; }
+.inspector-actions button { min-width:0;min-height:42px;width:auto;flex:1;justify-content:center; }
+.inspector-actions .lyrics-disclosure { border:0;margin:0;padding:4px; }
+.inspector-actions .lyrics-disclosure>svg:last-child {margin:0;}
+.inspector-back { align-self:flex-start;display:flex;align-items:center;gap:6px;min-height:40px;padding:0; }
+.lyrics-heading { font-size:26px;margin:0; }
+.lyrics-track-name { font-size:16px; }
+.track-inspector .inspector-lyrics { border-top:1px solid var(--line); }
+.track-inspector .inspector-lyrics small { font-size:13px;color:inherit; }
+.track-inspector .inspector-lyrics p { font-size:clamp(18px,1.35vw,23px);line-height:1.6;color:#ced5c7;margin-bottom:16px; }
+.track-inspector .inspector-lyrics p.active {color:#ffe59c;font-weight:500;}
+.light .track-inspector .inspector-lyrics p {color:#43513c;}
+.light .track-inspector .inspector-lyrics p.active {color:#253d18;}
+
+/* Balance the space on either side of the Home track list, including wide windows. */
+.home-feature {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  max-width: calc(950px + clamp(24px, 4vw, 70px));
+  margin-inline: auto;
+  align-items: stretch;
+  gap: clamp(24px, 4vw, 70px);
+}
+.home-feature .portrait-panel { width:100%; max-height:none; aspect-ratio:auto; container-type:inline-size; }
+.home-feature .hero-portrait { position:absolute; inset:0; object-fit:cover; }
+.home-feature .portrait-panel h1 { font-size:clamp(38px, 13cqw, 70px); }
+.home-feature .artist-summary { width:min(100%, 475px); justify-self:center; padding:0; }
+.artist-summary .artist-links { margin:12px 0 24px; padding:0; }
+.artist-detail-v2 { --sheet-overlap:65px; }
+.artist-detail-banner {
+  box-sizing:content-box;
+  padding-bottom:var(--sheet-overlap);
+}
+.artist-detail-banner>img { position:absolute;inset:0; }
+.artist-detail-banner h1 { bottom:calc(var(--sheet-overlap) + 16px);text-shadow:none; }
+.artist-detail-banner .detail-play { bottom:calc(var(--sheet-overlap) + 24px); }
+.artist-detail-sheet {
+  margin-top:calc(-1 * var(--sheet-overlap));
+  background:#161b16;
+}
+.light .artist-detail-sheet { background:#f3f0e5; }
+.artist-detail-sheet h2,.artist-detail-sheet h3 { font-size:19px;color:inherit;font-weight:500; }
+.detail-track b,.detail-release b { font-size:16px;line-height:1.35;white-space:normal; }
+.detail-track small,.detail-release small { font-size:14px;line-height:1.45;color:#bec6b7; }
+.detail-track>span { font-size:12px; }
+.detail-track>.cover { width:42px;height:42px; }
+.light :is(.detail-track,.detail-release) small,.light .detail-track>span {color:#505e47;}
+.review-v2 .search-input-v2 input,.directory-artist p,.search-suggestions small {font-size:14px;}
+.review-v2 .search-suggestions b,.library-tracks .song-main b {font-size:16px;}
+.library-tracks .song-main small {font-size:14px;}
+.preview button:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+
+.artist-detail-banner :is(.detail-back,.detail-play) {
+  color:#fff;
+  background:rgb(16 18 15 / .7);
+  font-size:14px;
+}
+
+.preview { font-family:"SF Pro Text",system-ui,Vazirmatn,sans-serif; }
+.preview.persian { font-family:Vazirmatn,system-ui,sans-serif; }
+.preview .portrait-panel h1,.preview .artist-detail-banner h1 { font-family:"SF Pro Display",system-ui,sans-serif; }
+
+/* Charcoal surfaces and restrained crimson controls, shared by the existing layouts. */
+.preview {
+  --room: #101117;
+  --panel: #191a22;
+  --panel-active: #262733;
+  --edge: #32343f;
+  --label: #f3f4f8;
+  --caption: #b6b9c9;
+  --crimson: #c30d40;
+}
+.preview.light {
+  --room: #f1f1f5;
+  --panel: #fafafd;
+  --panel-active: #e3e3ed;
+  --edge: #c9cbd6;
+  --label: #20212b;
+  --caption: #575c70;
+}
+.preview .review-v2.app-window {
+  --ink: var(--label);
+  --yellow: #ed6589;
+  background: radial-gradient(ellipse at 82% 18%, rgb(var(--art-rgb) / .16), transparent 68%), var(--room);
+}
+.preview .review-v2.app-window .ambient-art { opacity:.22; }
+.preview .review-v2.app-window:not(.page-artist) .main-panel,
+.preview .review-v2.app-window .main-panel { background:transparent;color:var(--label); }
+.preview .review-v2.app-window .sidebar {
+  background:color-mix(in srgb,var(--room) 78%,transparent);
+  border-right-color:var(--edge);
+}
+.preview .review-v2 .brand svg { color:#e13766; }
+.preview .review-v2 .sidebar .nav-item {color:var(--caption);border-radius:8px;}
+.preview .review-v2 .sidebar .nav-item.selected {background:var(--panel-active);color:var(--label);box-shadow:none;}
+.preview .review-v2 .search-input-v2,
+.preview .review-v2 .track-inspector,
+.preview .review-v2 .queue-panel,
+.preview .search-suggestions {
+  background:var(--panel);color:var(--label);border:1px solid var(--edge);
+  box-shadow:none;border-radius:12px;
+}
+.preview .review-v2 .search-input-v2 {border-radius:9px;}
+.preview .review-v2 .search-input-v2 input,.preview .review-v2 .search-suggestions button {color:var(--label);}
+.preview .review-v2 .search-input-v2 input::placeholder {color:var(--caption);}
+.preview .artist-summary,.preview .explore-track,.preview .artist-detail-sheet {color:var(--label);}
+.preview .review-v2 :is(.summary-profile p,.compact small,.detail-track small,.detail-release small,.explore-track small,.playlist-item small,.listener small,.track-inspector dt,.track-inspector dd,.inspector-title>button,.lyrics-disclosure,.album-card>span:not(.album-play)) {color:var(--caption);}
+.preview .review-v2 .artist-detail-sheet {background:var(--panel);}
+.preview .explore-track.selected,.preview .search-suggestions>button.highlighted {background:var(--panel-active);}
+.preview .home-feature .portrait-panel,.preview .album-card .cover {border-radius:12px;}
+.preview .home-feature .artist-summary {
+  padding:clamp(14px,1.5vw,24px);
+  border-radius:14px;
+  background:color-mix(in srgb,var(--panel) 90%,transparent);
+  border:1px solid var(--edge);
+}
+.preview .album-card>b {color:var(--label);font-size:14px;}
+.preview .album-card>span:not(.album-play) {font-size:12px;}
+.preview .review-v2 :is(.hero-play,.detail-play,.library-play,.inspector-play),
+.preview .auth-submit {color:white;background:var(--crimson);border-color:transparent;}
+.preview .review-v2 :is(.detail-play,.library-play,.inspector-play),.preview .auth-submit {border-radius:10px;}
+.preview .review-v2 .liked-cover {background:var(--crimson);color:white;}
+.preview .review-v2 .refraction-surface {background:rgb(17 18 24 / .55);}
+.preview.light .review-v2 .refraction-surface {background:rgb(244 245 250 / .65);}
+.preview .review-v2 .player .transport .play-toggle {
+  width:36px;height:36px;border-radius:50%;background:var(--label);color:var(--room);
+}
+.preview .review-v2 .player .transport .play-toggle svg {width:17px;height:17px;}
+
+/* Use the active palette at the preview root so dialogs outside the app window inherit it. */
+.preview {
+  color-scheme:dark;
+  --accent-ink:#ff8bae;
+  --switch-track:#676a78;
+  --scrim:rgb(5 6 11 / .57);
+  --muted:var(--caption);
+  --ink:var(--label);
+  --line:var(--edge);
+  color:var(--label);
+}
+.preview.light {
+  color-scheme:light;
+  --accent-ink:#a5103d;
+  --switch-track:#747889;
+  --scrim:rgb(27 30 43 / .22);
+}
+.preview .modal-backdrop {background:var(--scrim);}
+.preview :is(.settings-modal,.auth-card,.toast) {
+  background:color-mix(in srgb,var(--panel) 96%,transparent);
+  color:var(--label);border-color:var(--edge);
+  box-shadow:0 12px 40px rgb(0 0 0 / .12);
+}
+.preview :is(.setting-row,.glass-info,.auth-symbol,.inbox-preview) {border-color:var(--edge);}
+.preview .settings-modal :is(h2,label,.setting-row,.playlist-name,.section-title .icon-button) {color:var(--label);}
+.preview .settings-modal :is(.glass-info,p),.preview .settings-modal .section-title .icon-button {color:var(--caption);}
+.preview .settings-modal .toggle {background:var(--switch-track);}
+.preview .settings-modal .toggle.on {background:var(--crimson);}
+.preview .settings-modal .toggle>span {background:#fff;}
+.preview :is(.playlist-name,.email-field,.auth-symbol,.inbox-preview) {background:var(--room);border-color:var(--edge);color:var(--label);}
+.preview .email-field:focus-within {border-color:var(--accent-ink);}
+.preview .login-page {background:var(--room);color:var(--label);}
+.preview .music-pixel-trail {background:radial-gradient(ellipse at 20% 85%,color-mix(in srgb,var(--crimson) 10%,var(--room)),var(--room) 70%);}
+.preview .login-page :is(.login-editorial h1,strong,label,input,.login-top-right .icon-button) {color:var(--label);}
+.preview .login-page :is(.login-top-right>span,.auth-card p,.auth-secondary,.auth-guest,.auth-divider,.inbox-preview>div>span) {color:var(--caption);}
+.preview .email-field input::placeholder {color:var(--caption);}
+.preview .review-v2.app-window {
+  --ink:var(--label);--muted:var(--caption);--faint:var(--caption);--yellow:var(--accent-ink);--line:var(--edge);
+}
+.preview .review-v2 .sidebar :is(.playlist-item,.listener,.sidebar-settings,.brand,.playlist-heading h2),
+.preview .review-v2 :is(.album-section,.library-heading,.directory-artist,.focus-song h1,.current-lyric p,.detail-track,.detail-release,.song-main,.queue-song) {color:var(--label);}
+.preview .review-v2 :is(.queue-panel>p,.queue-song small,.library-heading p,.directory-artist p,.current-page-label,.track-table-head,.row-duration,.song-main small,.focus-song button,.current-lyric>span,.focus-lyrics>small,.track-inspector .inspector-lyrics p,.hide-sidebar,.search-suggestions small,.no-suggestions,.header-utility>button:not(.profile-dot),.search-input-v2 kbd,.section-title>button) {color:var(--caption);}
+.preview .review-v2 .track-inspector .inspector-lyrics p.active,.preview .review-v2 .song-row.current .song-main b {color:var(--accent-ink);}
+.preview .review-v2 .player {
+  --ink:var(--label);--muted:var(--caption);--yellow:var(--accent-ink);color:var(--label);
+}
+.preview .review-v2 .player :is(.now-playing span,.playback-progress>span,.icon-button:not(.play-toggle):not(.active)) {color:var(--caption);}
+.preview .review-v2 .player input[type=range] {background:linear-gradient(to right,var(--label) var(--progress,0%),var(--edge) var(--progress,0%));}
+.preview .review-v2 .player input[type=range]::-webkit-slider-thumb {background:var(--label);}

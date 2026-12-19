@@ -128,6 +128,12 @@ pub struct UserPreferences {
     pub artist_play_counts_json: HashMap<String, i32>,
     #[serde(default)]
     pub custom_music_folders: Vec<String>,
+    #[serde(default = "default_cf_worker_url")]
+    pub cf_worker_url: String,
+}
+
+fn default_cf_worker_url() -> String {
+    "https://sepotify-proxy.dadashtf.workers.dev".to_string()
 }
 
 fn default_true() -> bool {
@@ -152,6 +158,7 @@ impl Default for UserPreferences {
             playlists_tracks_map_json: HashMap::new(),
             artist_play_counts_json: HashMap::new(),
             custom_music_folders: Vec::new(),
+            cf_worker_url: default_cf_worker_url(),
         }
     }
 }

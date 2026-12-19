@@ -1,0 +1,28 @@
+@property --art-color {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #5a606e;
+}
+.desktop-app .preview .review-v2.app-window {
+  --art-color: rgb(var(--art-rgb));
+  transition: --art-color 650ms cubic-bezier(.22, 1, .36, 1);
+  background:
+    radial-gradient(ellipse at 78% 12%, color-mix(in srgb, var(--art-color) 48%, transparent), transparent 74%),
+    radial-gradient(ellipse at 8% 90%, color-mix(in srgb, var(--art-color) 28%, transparent), transparent 70%),
+    var(--room);
+}
+.desktop-app .preview .review-v2 .main-panel { background: transparent; }
+.desktop-app .preview .review-v2 .topbar { background: transparent; }
+.desktop-app .preview .review-v2 .sidebar {
+  background: color-mix(in srgb, var(--panel) 45%, transparent);
+  backdrop-filter: none;
+}
+.desktop-app .preview.light .review-v2.app-window {
+  background:
+    radial-gradient(ellipse at 82% 12%, color-mix(in srgb, var(--art-color) 23%, transparent), transparent 68%),
+    radial-gradient(ellipse at 12% 90%, color-mix(in srgb, var(--art-color) 12%, transparent), transparent 65%),
+    var(--room);
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop-app .preview .review-v2.app-window { transition: none; }
+}

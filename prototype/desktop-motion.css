@@ -1,0 +1,134 @@
+.desktop-app .t-slide-nav { position: relative; }
+.desktop-app .t-slide-marker {
+  position: absolute; top: 0; left: 0; width: 100%; pointer-events: none;
+  background: var(--panel-active); border-radius: 8px;
+  box-shadow: inset 3px 0 var(--crimson);
+  transition: transform var(--tabs-dur,250ms) var(--tabs-ease,cubic-bezier(.22,1,.36,1)),
+              height var(--tabs-dur,250ms) var(--tabs-ease,cubic-bezier(.22,1,.36,1));
+}
+.desktop-app .preview .review-v2 .t-slide-nav .nav-item { position: relative; z-index: 1; }
+.desktop-app .preview .review-v2 .t-slide-nav .nav-item.selected {
+  background: transparent; box-shadow: none;
+}
+.desktop-app .skeleton-row { display: flex; align-items: center; gap: 12px; height: 64px; padding: 8px; }
+.desktop-app .skeleton-row i, .desktop-app .skeleton-row b { background: var(--panel-active); display: block; border-radius: 6px; }
+.desktop-app .skeleton-row i { width: 42px; height: 42px; flex: none; }
+.desktop-app .skeleton-row span { flex: 1; }
+.desktop-app .skeleton-row b { width: 58%; height: 12px; }
+.desktop-app .skeleton-row b + b { width: 38%; height: 9px; margin-top: 8px; }
+.desktop-app .t-skel:not(.is-revealed) { min-height: 192px; }
+.desktop-app .t-skel-content { position: relative; }
+.desktop-app .t-skel:not(.is-revealed) .t-skel-content { visibility: hidden; }
+.desktop-app .search-suggestions .t-skel-content > button {
+  display: flex; width: 100%; align-items: center; gap: 12px;
+  min-height: 60px; padding: 8px 10px; border-radius: 8px; text-align: start;
+}
+.desktop-app .search-suggestions .t-skel-content > button.highlighted { background: var(--panel-active); }
+.desktop-app .search-suggestions .t-skel-content > button > span { flex: 1; min-width: 0; }
+.desktop-app .signin-input.is-error { border-color: #ff5278; }
+.desktop-app .t-error-msg { color: #ff7796; font-size: 13px; margin: 4px 0 0; }
+.desktop-app .t-error-msg:empty { display: none; }
+.desktop-dialog {
+  --label: #f2f2f4; --caption: #b7bac4; --crimson: #c30d40;
+  z-index: 150; color: var(--label); font-family: system-ui, sans-serif;
+}
+.desktop-dialog .section-title { margin-bottom: 12px; }
+.desktop-dialog .section-title h2 { font-size: 22px; font-weight: 600; }
+.desktop-dialog .dialog-form { display: flex; flex-direction: column; gap: 12px; }
+.desktop-dialog .dialog-form input { width: 100%; }
+.desktop-dialog .setting-row { display: flex; align-items: center; justify-content: space-between; min-height: 52px; }
+.desktop-dialog .glass-info { color: var(--caption); }
+.desktop-app:has(.preview.light) .desktop-dialog { --label: #202127; --caption: #505460; }
+@media (prefers-reduced-motion: reduce) {
+  .desktop-app .t-slide-marker { transition: none; }
+}
+.desktop-app .preview {
+  --yellow: var(--crimson);
+  --ink: var(--label);
+  --muted: var(--caption);
+  --line: var(--edge);
+}
+.desktop-app .preview .review-v2 .player {
+  background: transparent;
+  isolation: isolate;
+}
+.desktop-app .player-glass-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(180deg, #ffffff12, transparent 35%),
+    color-mix(in srgb, var(--panel) 40%, transparent);
+  -webkit-backdrop-filter: blur(9px) saturate(1.35);
+  backdrop-filter: blur(9px) saturate(1.35);
+  transition: none;
+  will-change: backdrop-filter;
+}
+.desktop-app .preview .review-v2 .search-input-v2 input:focus,
+.desktop-app .preview .review-v2 .search-input-v2 input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.desktop-app .results-query { color: var(--caption); margin: 0 0 12px; overflow-wrap: anywhere; }
+.desktop-app .explore-results .t-skel:not(.is-revealed) { min-height: 320px; }
+.desktop-app .has-search-results .explore-results-scroll {
+  max-height: max(180px, calc(var(--panel-height) - 72px));
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  padding-inline-end: 0;
+}
+.desktop-app .has-search-results .explore-results-scroll:focus-visible {
+  outline: none;
+}
+.desktop-app,
+.desktop-app * {
+  scrollbar-width: none;
+}
+.desktop-app::-webkit-scrollbar,
+.desktop-app *::-webkit-scrollbar {
+  display: none;
+}
+.desktop-app .results-scroll-frame { position: relative; }
+.desktop-app .results-fade {
+  position: absolute;
+  inset: auto 0 0;
+  height: 76px;
+  pointer-events: none;
+  opacity: 0;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  mask-image: linear-gradient(to top, #000 0%, #0009 45%, transparent 100%);
+  transition: opacity 160ms ease;
+}
+.desktop-app .has-more-below .results-fade { opacity: 1; }
+.desktop-app .has-more-below .explore-results-scroll {
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 64px), transparent 100%);
+}
+.desktop-app .national-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--caption);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.desktop-app .national-toggle.active {
+  background: color-mix(in srgb, var(--crimson) 20%, transparent);
+  color: var(--accent-ink);
+}
+/* Fade the scrolling content itself, without a rectangular overlay edge. */
+.desktop-app .results-fade {
+  display: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.desktop-app .has-more-below .explore-results-scroll {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 72px), #000c calc(100% - 48px), #0006 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 72px), #000c calc(100% - 48px), #0006 calc(100% - 24px), transparent 100%);
+}
