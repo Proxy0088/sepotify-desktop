@@ -235,3 +235,30 @@
   margin-top: calc(-1 * var(--sheet-overlap));
   background: var(--panel);
 }
+
+/* Keep every suggestion inside the dropdown's scrolling surface. */
+.desktop-app .preview .review-v2 .search-suggestions {
+  padding: 6px;
+  max-height: none;
+  overflow: hidden;
+  background: var(--panel);
+  isolation: isolate;
+}
+.desktop-app .search-suggestions .suggestions-scroll {
+  max-height: min(504px, calc(65dvh - 12px));
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+.desktop-app .search-suggestions .t-skel-content {
+  position: relative;
+  inset: auto;
+}
+.desktop-app .search-suggestions .t-skel-skeleton {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.desktop-app .search-suggestions .t-skel:not(.is-revealed) {
+  min-height: 192px;
+}
